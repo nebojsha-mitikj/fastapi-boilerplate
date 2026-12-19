@@ -1,0 +1,143 @@
+# FastAPI Boilerplate
+
+## Project Overview
+
+This repository contains a reusable FastAPI boilerplate designed
+for building maintainable, scalable and production-ready REST APIs.
+
+The project follows a layered architecture with clear separation
+of concerns, explicit dependencies and consistent development
+practices.
+
+Development is incremental. Introduce functionality and dependencies
+when there is a concrete requirement for them.
+
+## Technology Stack
+
+- Python 3.14
+- FastAPI
+- Uvicorn
+- Pydantic
+- uv for dependency and environment management
+
+Refer to pyproject.toml for installed dependencies and versions.
+
+## Development Principles
+
+- Keep implementations simple, readable and maintainable.
+- Follow SOLID, DRY, KISS and YAGNI principles pragmatically.
+- Prefer explicit behavior over implicit behavior.
+- Prefer composition over inheritance where appropriate.
+- Avoid premature optimization and unnecessary abstractions.
+- Avoid duplicating functionality provided by existing libraries.
+- Follow established project conventions.
+- Consider maintainability, security and testability when
+  making architectural decisions.
+
+## Python Conventions
+
+- Follow PEP 8.
+- Use modern Python syntax.
+- Use explicit parameter and return type annotations.
+- Use absolute imports starting with app for application modules.
+- Use snake_case for functions, variables and modules.
+- Use PascalCase for classes.
+- Use UPPER_CASE for constants.
+- Prefer built-in generic types such as list[str] and dict[str, int].
+- Prefer T | None over Optional[T].
+- Use async/await for asynchronous I/O operations.
+- Avoid blocking operations inside asynchronous functions.
+- Avoid wildcard imports.
+- Avoid mutable default arguments.
+- Avoid unnecessary comments and docstrings.
+- Document complex business rules and non-obvious decisions.
+
+## Dependency Management
+
+- Use uv exclusively for dependency management.
+- Preserve the non-packaged application layout.
+- Keep pyproject.toml and uv.lock synchronized.
+- Commit uv.lock to version control.
+- Use development dependency groups for development-only tools.
+- Avoid introducing dependencies for trivial functionality.
+- Check existing dependencies before introducing new ones.
+- Never manually modify generated lock files.
+
+## Configuration
+
+- Centralize application configuration.
+- Keep environment-specific values outside application code.
+- Never hardcode credentials, secrets or API keys.
+- Maintain .env.example when introducing configuration variables.
+- Never commit .env files containing sensitive values.
+- Use environment variables for deployment-specific configuration.
+
+## Error Handling
+
+- Raise meaningful and specific exceptions.
+- Avoid silently swallowing exceptions.
+- Avoid broad exception handling unless justified.
+- Preserve exception context when re-raising exceptions.
+- Use structured application logging.
+- Never expose internal exceptions or stack traces to API clients
+  in production.
+- Never log passwords, authentication tokens or sensitive data.
+
+## Working With Existing Code
+
+Before implementing changes:
+
+1. Understand the existing implementation and relevant dependencies.
+2. Check whether similar functionality already exists.
+3. Identify the affected application layers.
+4. Consider security, data integrity and backward compatibility.
+5. Choose the simplest solution that satisfies the requirements.
+
+When implementing changes:
+
+- Keep changes focused on the requested functionality.
+- Avoid unrelated refactoring.
+- Preserve existing behavior unless explicitly changing it.
+- Reuse existing components where appropriate.
+- Add or update relevant automated tests.
+- Update documentation when behavior or configuration changes.
+- Verify changes using available project tooling.
+- Clearly report anything that could not be verified.
+
+## Common Commands
+
+Install project dependencies:
+
+    uv sync
+
+Add a dependency:
+
+    uv add <package>
+
+Add a development dependency:
+
+    uv add --dev <package>
+
+Remove a dependency:
+
+    uv remove <package>
+
+Inspect dependencies:
+
+    uv tree
+
+Run Python commands:
+
+    uv run python <command>
+
+Run the development server once the application is initialized:
+
+    uv run uvicorn app.main:app --reload
+
+## Architecture
+
+Follow the architectural conventions defined in
+.claude/rules/architecture.md.
+
+Keep architectural decisions consistent across the application.
+Introduce new layers only when they solve a concrete problem.
