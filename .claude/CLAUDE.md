@@ -82,6 +82,8 @@ Refer to pyproject.toml for installed dependencies and versions.
 - Never expose internal exceptions or stack traces to API clients
   in production.
 - Never log passwords, authentication tokens or sensitive data.
+- Return a consistent error envelope (code, message, optional field
+  errors) via the centralized handlers. See .claude/rules/architecture.md.
 
 ## Working With Existing Code
 
@@ -133,6 +135,26 @@ Run Python commands:
 Run the development server once the application is initialized:
 
     uv run uvicorn app.main:app --reload
+
+Run automated tests:
+
+    uv run pytest -v
+
+Check code quality:
+
+    uv run ruff check .
+
+Check formatting:
+
+    uv run ruff format --check .
+
+Apply formatting:
+
+    uv run ruff format .
+
+Verify dependency lock consistency:
+
+    uv lock --check
 
 ## Architecture
 

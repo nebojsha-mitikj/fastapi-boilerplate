@@ -18,8 +18,13 @@ justify a different architecture.
 The application entry point connects configuration to the factory.
 
 - Import `get_settings` from `app.core.config`.
+- Import `configure_logging` from `app.core.logging`.
 - Import `create_app` from `app.core.factory`.
-- Expose the ASGI application as `app = create_app(get_settings())`.
+- Resolve settings, configure logging, then expose the ASGI application:
+
+      settings = get_settings()
+      configure_logging(settings)
+      app = create_app(settings)
 
 Importing this module loads and validates the runtime settings.
 Keep router registration, business logic and database queries out of
@@ -56,6 +61,8 @@ Define `create_app(settings: Settings) -> FastAPI`. Each call builds a
 fresh application using the supplied settings.
 
 - Configure the application title and debug flag.
+- Allow debug mode only in local and testing environments,
+  regardless of the `APP_DEBUG` configuration value.
 - Disable Swagger UI, ReDoc and the OpenAPI endpoint in production.
 - Register the health router at the root and the v1 router under
   `settings.api_v1_prefix`.
@@ -65,6 +72,23 @@ fresh application using the supplied settings.
 Keep the factory independent of `app.main`. Do not call
 `get_settings()` inside the factory or create an application at
 module scope in this file.
+
+#### app/core/logging.py
+
+Centralize application logging configuration using Loguru.
+
+- Configure logging once during application initialization.
+- Emit structured JSON logs to stdout in all environments.
+- Support optional local file logging with rotation and retention.
+- Use UTC timestamps.
+- Use `logger.bind()` for structured contextual information.
+- Avoid configuring logging inside individual application modules.
+- Never log credentials, authentication tokens or sensitive data.
+
+Application modules should import the shared logger directly
+from Loguru.
+
+Keep logging configuration independent of the application factory.
 
 ### app/routers/
 
@@ -160,6 +184,15 @@ Use descriptive names such as:
 Keep database models separate from public API schemas.
 
 Only expose fields explicitly intended for API consumers.
+
+#### app/schemas/error.py
+
+`ErrorResponse` is the single API error contract returned by all
+exception handlers.
+
+- `code`: stable, machine-readable identifier.
+- `message`: human-readable summary safe for clients.
+- `errors`: optional field-to-messages map for validation failures.
 
 ### app/dtos/
 
@@ -284,6 +317,33 @@ Keep business exceptions independent of HTTP status codes
 where practical.
 
 Avoid exposing sensitive implementation details to clients.
+
+#### app/exceptions/base.py
+
+Define application exceptions as subclasses of `DomainError`.
+
+- Give each exception a stable `code` and a client-safe `public_message`.
+- Keep exceptions independent of HTTP status codes.
+- Never include sensitive information in exception messages,
+  exception arguments or logging context.
+- Keep internal diagnostic information separate from
+  client-facing messages.
+
+#### app/exceptions/handlers.py
+
+`register_exception_handlers(app)` installs the global handlers that
+translate exceptions into the standard error envelope. Call it from
+`app/core/factory.py`.
+
+- Map base exception categories to HTTP status codes centrally.
+- Domain-specific exceptions should inherit the appropriate
+  exception category.
+- Introduce a new category only when existing categories
+  cannot represent the required behavior.
+- Convert `RequestValidationError` into field-level messages without
+  echoing submitted values.
+- Convert Starlette `HTTPException` into the envelope, preserving headers.
+- Handle uncaught `Exception` as a logged `500` with a generic message.
 
 ### app/middleware/
 
