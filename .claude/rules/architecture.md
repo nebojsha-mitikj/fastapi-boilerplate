@@ -15,18 +15,15 @@ justify a different architecture.
 
 ### app/main.py
 
-Application entry point.
+The application entry point connects configuration to the factory.
 
-Responsibilities:
+- Import `get_settings` from `app.core.config`.
+- Import `create_app` from `app.core.factory`.
+- Expose the ASGI application as `app = create_app(get_settings())`.
 
-- FastAPI application initialization.
-- Application lifecycle management.
-- Router registration.
-- Middleware registration.
-- Global exception handler registration.
-
-Keep this module focused on application composition.
-Avoid business logic and database queries.
+Importing this module loads and validates the runtime settings.
+Keep router registration, business logic and database queries out of
+this module.
 
 ### app/core/
 
@@ -42,6 +39,32 @@ Examples:
 
 Keep shared infrastructure independent of HTTP request handling
 where practical.
+
+#### app/core/config.py
+
+Define typed application settings using Pydantic Settings.
+Use `get_settings()` to cache the runtime configuration.
+
+- Keep `APP_ENV` and `APP_URL` required.
+- Keep defaults and supported values consistent with `.env.example`.
+- Document local overrides when they differ from code defaults.
+- Keep settings immutable. Create a new instance for a different configuration.
+
+#### app/core/factory.py
+
+Define `create_app(settings: Settings) -> FastAPI`. Each call builds a
+fresh application using the supplied settings.
+
+- Configure the application title and debug flag.
+- Disable Swagger UI, ReDoc and the OpenAPI endpoint in production.
+- Register the health router at the root and the v1 router under
+  `settings.api_v1_prefix`.
+- Register middleware, exception handlers and lifespan hooks here
+  as those components are introduced.
+
+Keep the factory independent of `app.main`. Do not call
+`get_settings()` inside the factory or create an application at
+module scope in this file.
 
 ### app/routers/
 
@@ -66,6 +89,12 @@ database queries directly inside routers.
 Simple CRUD operations may access the database directly when
 additional layers provide no meaningful benefit.
 
+#### app/routers/health.py
+
+Expose `GET /health` as an unversioned liveness check. Return HTTP 200
+with `{"status": "ok"}` when the application can respond. Keep this
+endpoint independent of databases and external services.
+
 ### app/routers/v1/
 
 Version 1 of the public API.
@@ -78,9 +107,18 @@ Examples:
 - surveys.py
 - payouts.py
 
-Use APIRouter to group related endpoints.
+Use `APIRouter` to group related endpoints. Each resource module
+owns its resource prefix, tags and endpoint paths.
 
-Centralize API version prefixes during router registration.
+#### app/routers/v1/router.py
+
+Collect v1 resource routers using `router.include_router(...)`.
+Apply the API version prefix once in `app/core/factory.py`.
+
+For example, to expose `GET /api/v1/users` with the default prefix,
+define a router with `prefix="/users"` and `@router.get("")` in
+`users.py`, then register `users.router` in this module.
+Adding a v1 resource requires no changes to the factory or entry point.
 
 ### app/models/
 
@@ -197,6 +235,8 @@ Reusable enumerated values.
 
 Examples:
 
+- Environment
+- LogLevel
 - UserStatus
 - TransactionType
 - PayoutStatus
@@ -358,7 +398,23 @@ Reusable test data factories and object builders.
 
 #### tests/conftest.py
 
-Shared pytest fixtures and testing configuration.
+Define shared pytest fixtures for settings and the HTTP client.
+Feature tests must run on a fresh checkout without a local `.env`.
+
+- Use a function-scoped `settings` fixture. Temporarily clear matching
+  environment variables with `monkeypatch` before constructing settings.
+- Pass `_env_file=None`, `Environment.TESTING` and a test URL explicitly.
+  Disabling dotenv loading alone still allows system environment variables.
+- Have the `client` fixture call `create_app(settings)` directly. Import
+  the factory from `app.core.factory` to avoid initializing `app.main`.
+- Yield the client inside `with TestClient(application)` so startup
+  and shutdown run for each test.
+- If a route uses `Depends(get_settings)`, override that dependency
+  on the test application to return the same fixture settings.
+
+When testing configuration loading itself, select the environment
+variables and dotenv file explicitly. Clear the `get_settings` cache
+before and after tests that exercise the cached loader.
 
 ### alembic/
 
@@ -435,6 +491,8 @@ layers that provide no meaningful responsibility.
 
 ## Architectural Boundaries
 
+- Keep imports one-way from the entry point to the factory to routers.
+- Keep shared settings independent of the factory and routers.
 - Routers may depend on services, schemas and dependencies.
 - Services may depend on repositories, models, DTOs,
   integrations and other services.

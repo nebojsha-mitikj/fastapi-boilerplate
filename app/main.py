@@ -1,25 +1,4 @@
-from fastapi import FastAPI
-
 from app.core.config import get_settings
-from app.routers.health import router as health_router
-from app.routers.v1.router import router as v1_router
+from app.core.factory import create_app
 
-
-def create_app() -> FastAPI:
-    settings = get_settings()
-
-    application = FastAPI(
-        title=settings.app_name,
-        debug=settings.app_debug,
-        docs_url=None if settings.is_production else "/docs",
-        redoc_url=None if settings.is_production else "/redoc",
-        openapi_url=None if settings.is_production else "/openapi.json",
-    )
-
-    application.include_router(health_router)
-    application.include_router(v1_router, prefix=settings.api_v1_prefix)
-
-    return application
-
-
-app = create_app()
+app = create_app(get_settings())
