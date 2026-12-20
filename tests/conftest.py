@@ -11,11 +11,14 @@ from app.enums.environment import Environment
 
 
 @pytest.fixture
-def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in list(os.environ):
         if key.lower() in Settings.model_fields:
             monkeypatch.delenv(key)
 
+
+@pytest.fixture
+def settings(clean_environment: None) -> Settings:
     # noinspection PyArgumentList
     return Settings(
         _env_file=None,
