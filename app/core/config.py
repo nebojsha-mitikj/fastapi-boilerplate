@@ -28,6 +28,9 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: LogLevel = LogLevel.INFO
+    log_file_enabled: bool = False
+    log_file_rotation: str = "00:00"
+    log_file_retention: str = "7 days"
 
     @property
     def is_local(self) -> bool:

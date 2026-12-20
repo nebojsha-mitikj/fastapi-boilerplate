@@ -14,6 +14,8 @@ def test_default_settings(settings: Settings) -> None:
     assert settings.app_timezone == "UTC"
     assert settings.api_v1_prefix == "/api/v1"
     assert settings.log_level == LogLevel.INFO
+    assert settings.log_file_enabled is False
+    assert settings.log_file_rotation == "00:00"
 
 
 @pytest.mark.parametrize(
@@ -139,3 +141,6 @@ def test_env_example_is_valid(
     assert settings.app_env == Environment.LOCAL
     assert settings.app_name == "FastAPI Boilerplate"
     assert settings.app_url == AnyHttpUrl("http://localhost:8000")
+    assert settings.log_file_enabled is False
+    assert settings.log_file_rotation == "00:00"
+    assert settings.log_file_retention == "7 days"
