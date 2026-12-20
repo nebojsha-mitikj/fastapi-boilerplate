@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import AnyHttpUrl
+from pydantic import AnyHttpUrl, Field, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.enums.environment import Environment
@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     log_file_enabled: bool = False
     log_file_rotation: str = "00:00"
     log_file_retention: str = "7 days"
+
+    # HTTP request logging
+    log_requests_enabled: bool = Field(
+        default_factory=lambda data: data.get("app_env") != Environment.TESTING
+    )
+    log_requests_exclude_paths: tuple[str, ...] = ("/health",)
+    log_requests_slow_ms: PositiveInt = 1000
 
     @property
     def is_local(self) -> bool:
