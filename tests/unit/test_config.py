@@ -34,7 +34,7 @@ def test_required_settings(
 
     assert any(
         error["loc"] == (field,) and error["type"] == "missing"
-            for error in exc_info.value.errors()
+        for error in exc_info.value.errors()
     )
 
 
@@ -62,10 +62,7 @@ def test_invalid_settings_are_rejected(
         # noinspection PyArgumentList
         Settings(_env_file=None, **config)
 
-    assert any(
-        error["loc"] == (field,)
-            for error in exc_info.value.errors()
-    )
+    assert any(error["loc"] == (field,) for error in exc_info.value.errors())
 
 
 @pytest.mark.parametrize(
@@ -113,9 +110,7 @@ def test_environment_variables_override_env_file(
     env_file = tmp_path / ".env"
 
     env_file.write_text(
-        "APP_ENV=local\n"
-        "APP_URL=http://localhost:8000\n"
-        "LOG_LEVEL=DEBUG\n",
+        "APP_ENV=local\nAPP_URL=http://localhost:8000\nLOG_LEVEL=DEBUG\n",
         encoding="utf-8",
     )
 
