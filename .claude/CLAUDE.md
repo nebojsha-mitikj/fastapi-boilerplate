@@ -167,6 +167,14 @@ so confirm the target first. See docs/migrations.md:
     uv run alembic upgrade head
     uv run alembic check
 
+Install pre-commit once per clone:
+
+    uv run --locked pre-commit install
+
+Run hooks across tracked files. Review automatic changes before staging:
+
+    uv run --locked pre-commit run --all-files
+
 Check code quality:
 
     uv run ruff check .

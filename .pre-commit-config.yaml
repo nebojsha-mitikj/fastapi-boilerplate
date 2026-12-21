@@ -1,0 +1,53 @@
+# uv supplies the locked tools for these local hooks.
+minimum_pre_commit_version: "4.7.0"
+repos:
+  - repo: local
+    hooks:
+      - id: check-added-large-files
+        name: Check new files over 1 MiB
+        language: unsupported
+        entry: uv run --locked --no-env-file check-added-large-files --maxkb=1024
+
+      - id: check-merge-conflict
+        name: Check for merge conflicts
+        language: unsupported
+        entry: uv run --locked --no-env-file check-merge-conflict --assume-in-merge
+        types: [text]
+
+      - id: trailing-whitespace
+        name: Trim trailing whitespace
+        language: unsupported
+        entry: uv run --locked --no-env-file trailing-whitespace-fixer --markdown-linebreak-ext=md
+        types: [text]
+        exclude: ^uv\.lock$
+
+      - id: end-of-file-fixer
+        name: Fix final newlines
+        language: unsupported
+        entry: uv run --locked --no-env-file end-of-file-fixer
+        types: [text]
+        exclude: ^uv\.lock$
+
+      - id: check-yaml
+        name: Validate YAML
+        language: unsupported
+        entry: uv run --locked --no-env-file check-yaml
+        types: [yaml]
+
+      - id: check-toml
+        name: Validate TOML
+        language: unsupported
+        entry: uv run --locked --no-env-file check-toml
+        types: [toml]
+
+      - id: ruff-check
+        name: Ruff lint and safe fixes
+        language: unsupported
+        entry: uv run --locked --no-env-file ruff check --fix --force-exclude
+        types_or: [python, pyi]
+
+      - id: ruff-format
+        name: Ruff format
+        language: unsupported
+        entry: uv run --locked --no-env-file ruff format --force-exclude
+        types_or: [python, pyi]

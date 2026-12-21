@@ -16,7 +16,8 @@ Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
 ## Getting started
 
 ```bash
-uv sync
+uv sync --locked
+uv run --locked pre-commit install
 cp -n .env.example .env
 uv run python -c 'import secrets; print(secrets.token_hex(24))'
 ```
@@ -89,6 +90,22 @@ bash scripts/test-postgres.sh -k transactions -v       # filter by name
 
 See [Database tests](docs/database-tests.md) for fixtures and isolation
 details.
+
+### Editor and Git hooks
+
+Enable EditorConfig support in your editor. Install the Git hook once per
+clone using the getting-started command above. Keep `uv` on the PATH used
+by Git, including when committing through your IDE.
+
+Before a commit, pre-commit checks staged files for conflict markers,
+invalid YAML and TOML, and new files over 1 MiB. It fixes whitespace,
+final newlines and Python formatting, and applies safe Ruff fixes.
+Markdown hard breaks are preserved. If a hook changes a file, review
+`git diff`, stage the intended changes and retry the commit.
+
+Run the hooks across the repository manually with
+`uv run --locked pre-commit run --all-files`. This may edit files.
+Tests run separately.
 
 ### Quick local checks
 
