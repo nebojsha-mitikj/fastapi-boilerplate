@@ -157,7 +157,8 @@ including the online Alembic upgrade and check:
 
 Run the full suite in disposable, network-isolated Docker containers.
 CI runs this suite with coverage enabled. Extra arguments go to pytest.
-The script does not run Ruff or ty. See docs/database-tests.md:
+A separate CI quality job runs Ruff, ty, the quick suite and the
+dependency audit. See docs/database-tests.md:
 
     bash scripts/test-postgres.sh -v
 
@@ -211,6 +212,15 @@ Apply formatting:
 Verify dependency lock consistency:
 
     uv lock --check
+
+Audit locked runtime and development dependencies for known issues
+(requires internet access):
+
+    uv audit --locked
+
+CI runs both quality and isolated PostgreSQL jobs on pull requests and
+pushes to main. Keep both jobs free of deployment credentials. Do not
+suppress audit findings or weaken database isolation to make CI pass.
 
 ## Architecture
 

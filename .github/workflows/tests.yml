@@ -9,6 +9,40 @@ permissions:
   contents: read
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUN_POSTGRES_TESTS: "0"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.14.0"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run --locked --no-env-file ruff check .
+
+      - name: Ruff formatting
+        run: uv run --locked --no-env-file ruff format --check .
+
+      - name: Static type checking
+        run: uv run --locked --no-env-file ty check
+
+      - name: Quick tests without PostgreSQL
+        run: uv run --locked --no-env-file pytest -v
+
+      - name: Audit dependencies
+        run: uv audit --locked
+
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 15

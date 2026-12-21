@@ -76,10 +76,10 @@ CI runs the same suite with coverage enabled. Each run:
 4. Removes its containers, image and temporary files, also after failures
    or interruption.
 
-It does not run Ruff. Use the quick local checks below for linting and
-formatting.
+The separate CI quality job runs linting, formatting, type checking,
+quick tests and dependency auditing.
 
-It never reads `.env` and never touches the development database.
+The test launcher never reads `.env` or touches the development database.
 Extra arguments go to pytest:
 
 ```bash
@@ -156,16 +156,37 @@ uv lock --check
 
 ## Continuous integration
 
-`.github/workflows/tests.yml` runs the full isolated suite on pull requests
-and pushes to `main`, with branch coverage in the job logs. Run the same
-command locally to reproduce it:
+`.github/workflows/tests.yml` runs two independent jobs on pull requests
+and pushes to `main`:
+
+- `quality`: locked dependency installation, Ruff linting and formatting,
+  ty, database-free tests and a dependency vulnerability audit.
+- `postgres`: the full network-isolated PostgreSQL suite, migration
+  checks and application branch coverage.
+
+Reproduce the quality checks locally without modifying files:
+
+```bash
+uv sync --locked
+uv run --locked --no-env-file ruff check .
+uv run --locked --no-env-file ruff format --check .
+uv run --locked --no-env-file ty check
+RUN_POSTGRES_TESTS=0 uv run --locked --no-env-file pytest -v
+uv audit --locked
+```
+
+The audit uses uv's built-in scanner and requires internet access.
+It includes development and runtime dependencies. Findings or audit
+errors fail the job; investigate them rather than bypassing the check.
+CI uses uv 0.14.0, matching the isolated test image.
+
+Reproduce the PostgreSQL job locally:
 
 ```bash
 bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
 ```
 
-Linting and static type checking remain separate local checks until
-independent CI quality checks are added.
+No staging or production database credentials are needed by either job.
 
 ## Project layout
 
