@@ -30,6 +30,7 @@ Testing and tooling:
 - httpx2 with asgi-lifespan for async HTTP test clients
   (`from httpx2 import AsyncClient`). The `httpx` package is not installed.
 - Ruff for linting and formatting.
+- ty for static type checking.
 
 Refer to pyproject.toml for installed dependencies and versions.
 
@@ -174,6 +175,10 @@ Install pre-commit once per clone:
 Run hooks across tracked files. Review automatic changes before staging:
 
     uv run --locked pre-commit run --all-files
+
+Type-check the application, tests and migrations:
+
+    uv run --locked ty check
 
 Check code quality:
 

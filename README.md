@@ -107,10 +107,20 @@ Run the hooks across the repository manually with
 `uv run --locked pre-commit run --all-files`. This may edit files.
 Tests run separately.
 
+### Static type checking
+
+Run `uv run --locked ty check` to check `app/`, `tests/` and `alembic/`.
+The pre-commit hook checks all three directories when you stage Python
+files, type stubs, `pyproject.toml` or `uv.lock`. This catches callers
+affected by a signature change, even when their files are unchanged.
+An unawaited coroutine fails the check. Run pytest separately to check
+runtime behavior.
+
 ### Quick local checks
 
 ```bash
 uv run pytest -v               # PostgreSQL tests are skipped
+uv run ty check
 uv run ruff check .
 uv run ruff format --check .
 uv run ruff format .           # apply formatting

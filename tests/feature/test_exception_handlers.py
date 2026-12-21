@@ -132,7 +132,7 @@ def test_unexpected_error(settings: Settings, environment: Environment) -> None:
     async def fail():
         raise RuntimeError("private detail")
 
-    logs = []
+    logs: list[str] = []
     sink = logger.add(logs.append, serialize=True, diagnose=False)
 
     try:

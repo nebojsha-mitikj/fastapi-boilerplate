@@ -62,16 +62,15 @@ def test_invalid_settings_are_rejected(
     database_environment: None,
     field: str,
     value: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    config = {
-        "app_env": "testing",
-        "app_url": "http://testserver",
-        field: value,
-    }
+    monkeypatch.setenv("APP_ENV", "testing")
+    monkeypatch.setenv("APP_URL", "http://testserver")
+    monkeypatch.setenv(field.upper(), value)
 
     with pytest.raises(ValidationError) as exc_info:
         # noinspection PyArgumentList
-        Settings(_env_file=None, **config)
+        Settings(_env_file=None)
 
     assert any(error["loc"] == (field,) for error in exc_info.value.errors())
 
@@ -108,7 +107,8 @@ def test_environment_helpers(
 
 def test_settings_are_immutable(settings: Settings) -> None:
     with pytest.raises(ValidationError) as exc_info:
-        settings.app_debug = True
+        # Deliberately mutate a frozen setting to test runtime validation.
+        settings.app_debug = True  # ty: ignore[invalid-assignment]
 
     assert exc_info.value.errors()[0]["type"] == "frozen_instance"
 

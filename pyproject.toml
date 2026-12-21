@@ -25,6 +25,7 @@ dev = [
     "pre-commit-hooks>=6,<7",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "ty>=1.5,<2",
 ]
 
 [tool.pytest.ini_options]
@@ -40,3 +41,9 @@ extend-select = ["I", "UP", "B", "W292"]
 
 [tool.ruff.lint.isort]
 known-third-party = ["alembic"]
+
+[tool.ty.src]
+include = ["app", "tests", "alembic"]
+
+[tool.ty.rules]
+unused-coroutine = "error"

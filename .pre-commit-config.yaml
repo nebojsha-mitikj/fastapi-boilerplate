@@ -51,3 +51,10 @@ repos:
         language: unsupported
         entry: uv run --locked --no-env-file ruff format --force-exclude
         types_or: [python, pyi]
+
+      - id: ty-check
+        name: Type-check application, tests and migrations
+        language: unsupported
+        entry: uv run --locked --no-env-file ty check
+        files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
+        pass_filenames: false

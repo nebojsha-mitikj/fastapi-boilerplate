@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -26,7 +26,7 @@ class Application(FastAPI):
         self.settings = settings
 
     @asynccontextmanager
-    async def _lifespan(self, _app: FastAPI) -> AsyncIterator[dict[str, object]]:
+    async def _lifespan(self, _app: FastAPI) -> AsyncGenerator[dict[str, object]]:
         async with database_session_factory(self.settings) as factory:
             yield {"session_factory": factory}
 
