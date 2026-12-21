@@ -50,15 +50,30 @@ where practical.
 Define typed application settings using Pydantic Settings.
 Use `get_settings()` to cache the runtime configuration.
 
-- Keep `APP_ENV` and `APP_URL` required.
+- Keep `APP_ENV`, `APP_URL`, `DB_DATABASE`, `DB_USERNAME` and
+  `DB_PASSWORD` required.
 - Keep defaults and supported values consistent with `.env.example`.
 - Document local overrides when they differ from code defaults.
 - Keep settings immutable. Create a new instance for a different configuration.
 
+#### app/core/database.py
+
+`database_session_factory(settings)` creates the async engine, yields an
+`async_sessionmaker` (`expire_on_commit=False`) and disposes the engine
+on exit.
+
+- Enter it only from the application lifespan, so each app lifespan owns
+  one engine. Do not create engines at module scope.
+- Do not connect at startup. The first query opens a connection, so
+  `/health` and database-free tests run without PostgreSQL.
+- Keep `hide_parameters=True`, so SQL parameters stay out of logs
+  and errors.
+
 #### app/core/factory.py
 
 Define `create_app(settings: Settings) -> FastAPI`. Each call builds a
-fresh application using the supplied settings.
+fresh `Application`, a `FastAPI` subclass that keeps the supplied
+settings on `self.settings`.
 
 - Configure the application title and debug flag.
 - Allow debug mode only in local and testing environments,
@@ -66,8 +81,13 @@ fresh application using the supplied settings.
 - Disable Swagger UI, ReDoc and the OpenAPI endpoint in production.
 - Register the health router at the root and the v1 router under
   `settings.api_v1_prefix`.
-- Register middleware, exception handlers and lifespan hooks here
-  as those components are introduced.
+- Register exception handlers and routers in `create_app`.
+- Create the database session factory in `Application._lifespan` and
+  yield it as lifespan state `session_factory`.
+- Install middleware in `Application.build_middleware_stack()`, not with
+  `add_middleware()`. That keeps it outside the server error handler, so
+  unhandled 500 responses still get a request ID and a request log.
+  Keep `RequestIdMiddleware` outermost.
 
 Keep the factory independent of `app.main`. Do not call
 `get_settings()` inside the factory or create an application at
@@ -159,6 +179,12 @@ Responsibilities:
 
 Use modern SQLAlchemy typed mappings.
 
+Define models on `Base` from `app.models.base`. Its naming convention
+names keys, indexes and constraints, so give check constraints only a
+short name such as `positive_quantity`. Import each model in
+`app/models/__init__.py` and add it to `__all__` so Alembic detects it.
+See docs/migrations.md.
+
 Avoid HTTP-specific logic, external API communication and
 application workflow orchestration.
 
@@ -234,6 +260,12 @@ jobs and CLI commands.
 Avoid dependencies on HTTP requests, HTTP responses and
 FastAPI-specific dependency injection.
 
+Receive the request session as an `AsyncSession` argument. The layer
+that owns a write, normally the service, wraps the whole operation in
+`async with session.begin()` before its first query. The block commits
+on success and rolls back on any exception, including `DomainError`.
+Nothing commits at request end. See docs/local-postgres.md.
+
 Raise application-specific exceptions where appropriate.
 
 Avoid creating services that only forward calls without
@@ -296,6 +328,12 @@ Responsibilities:
 - Shared request dependencies.
 
 Use FastAPI Depends where appropriate.
+
+Use `SessionDep` from `app.dependencies.database` for request-scoped
+sessions. `get_session` opens one session per request from
+`request.state.session_factory` and closes it afterwards, without
+committing. Build database dependencies on `SessionDep`, not on new
+engines or sessions, so test overrides of `get_session` apply.
 
 Keep business logic inside services.
 
@@ -445,6 +483,14 @@ Avoid unnecessary external dependencies.
 Test interactions between components, including database queries,
 repositories and external integration adapters.
 
+Tests that need PostgreSQL use the `db_session`, `db_client` and
+`db_app` fixtures from `tests/postgres.py` and are marked with
+`pytest.mark.anyio`. They are skipped unless `RUN_POSTGRES_TESTS=1`,
+which only `bash scripts/test-postgres.sh` sets inside a
+network-isolated container. Never build database test settings from
+`get_settings()`, `.env` or the `settings` fixture.
+See docs/database-tests.md.
+
 #### tests/feature/
 
 Test complete application behavior through HTTP endpoints.
@@ -458,11 +504,18 @@ Reusable test data factories and object builders.
 
 #### tests/conftest.py
 
-Define shared pytest fixtures for settings and the HTTP client.
-Feature tests must run on a fresh checkout without a local `.env`.
+Define shared pytest fixtures for settings and the HTTP client, and
+register the PostgreSQL fixtures from `tests/postgres.py` with
+`pytest_plugins`. Feature tests must run on a fresh checkout without
+a local `.env`.
 
-- Use a function-scoped `settings` fixture. Temporarily clear matching
-  environment variables with `monkeypatch` before constructing settings.
+- Use a function-scoped `settings` fixture. `clean_environment`
+  temporarily clears matching environment variables with `monkeypatch`.
+  `database_environment` then sets placeholder `DB_DATABASE`,
+  `DB_USERNAME` and `DB_PASSWORD`. Depend on `database_environment` in
+  any test that constructs `Settings` without a dotenv file that
+  supplies them. The placeholders only satisfy required settings.
+  Database-free tests must not run queries.
 - Pass `_env_file=None`, `Environment.TESTING` and a test URL explicitly.
   Disabling dotenv loading alone still allows system environment variables.
 - Have the `client` fixture call `create_app(settings)` directly. Import
@@ -480,12 +533,20 @@ before and after tests that exercise the cached loader.
 
 Database migration configuration and versioned migrations.
 
-Introduce this directory when Alembic is initialized.
-
 All persistent database schema changes should be represented
 by migrations.
 
 Review autogenerated migrations before applying them.
+
+- Register models as described under `app/models/`.
+- Online commands connect through `get_settings()`. Callers that already
+  hold a verified connection pass it as `config.attributes["connection"]`.
+  The PostgreSQL test fixture depends on that branch in `alembic/env.py`.
+- Run migrations as a separate deployment step, not during API startup.
+- Keep a single migration head. The PostgreSQL suite upgrades to head
+  and runs `alembic check`, so a model change without a revision fails it.
+
+See docs/migrations.md.
 
 ### docker/
 
@@ -500,6 +561,13 @@ Development, build, deployment and automation scripts.
 Use app/commands/ for application-level CLI operations.
 
 Use scripts/ for operational and development tooling.
+
+`scripts/test-postgres.sh` runs the full suite in isolated containers,
+and CI runs the same script. It copies only `pyproject.toml`, `uv.lock`,
+`alembic.ini`, `.env.example` and the `.py`, `.mako` and `.gitkeep`
+files under `app/`, `tests/` and `alembic/` into the test image. Extend
+that list when code or tests need other files. Never copy `.env` or
+credentials.
 
 ### docs/
 

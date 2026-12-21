@@ -1,0 +1,130 @@
+# FastAPI Boilerplate
+
+A reusable FastAPI starting point for production REST APIs: layered
+architecture, typed settings, structured JSON logging, a consistent error
+envelope, async SQLAlchemy with PostgreSQL, Alembic migrations and an
+isolated, containerized test suite.
+
+Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) (installs Python 3.14 when needed)
+- Docker Engine with Docker Compose, for PostgreSQL and the full test suite
+- Bash, OpenSSL and GNU coreutils (Linux), for the test launcher
+
+## Getting started
+
+```bash
+uv sync
+cp .env.example .env
+uv run python -c 'import secrets; print(secrets.token_hex(24))'
+```
+
+Paste the generated value into `DB_PASSWORD` in `.env`. The setting is
+required even before the API uses the database.
+
+Start the API:
+
+```bash
+uv run uvicorn app.main:app --reload --no-access-log
+```
+
+- Liveness: <http://localhost:8000/health>
+- API docs: <http://localhost:8000/docs> (disabled in production)
+- Versioned endpoints live under `/api/v1`.
+
+The API connects to PostgreSQL on its first query, so it starts without a
+running database.
+
+## Local PostgreSQL and migrations
+
+```bash
+docker compose up -d --wait postgres
+uv run alembic upgrade head
+uv run alembic check
+```
+
+Stop with `docker compose down`. Adding `-v` deletes the database volume.
+See [Local PostgreSQL](docs/local-postgres.md) and
+[Database migrations](docs/migrations.md).
+
+## Tests and code quality
+
+### Full suite in Docker
+
+```bash
+bash scripts/test-postgres.sh -v
+```
+
+This is the command CI runs. Each run:
+
+1. Builds a test image from `uv.lock` (`uv sync --locked` fails if the lock
+   file is out of date).
+2. Starts a disposable, network-isolated PostgreSQL 18 database in memory
+   with new credentials.
+3. Runs pytest in the test container. The first test that uses the
+   database applies all migrations and runs `alembic check`.
+4. Removes its containers, image and temporary files, also after failures
+   or interruption.
+
+It does not run Ruff. Use the quick local checks below for linting and
+formatting.
+
+It never reads `.env` and never touches the development database.
+Extra arguments go to pytest:
+
+```bash
+bash scripts/test-postgres.sh -x                       # stop at the first failure
+bash scripts/test-postgres.sh tests/integration -v     # one directory
+bash scripts/test-postgres.sh -k transactions -v       # filter by name
+```
+
+See [Database tests](docs/database-tests.md) for fixtures and isolation
+details.
+
+### Quick local checks
+
+```bash
+uv run pytest -v               # PostgreSQL tests are skipped
+uv run ruff check .
+uv run ruff format --check .
+uv run ruff format .           # apply formatting
+uv lock --check
+```
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs `bash scripts/test-postgres.sh -v` on pull
+requests and pushes to `main`. Keep new checks inside that script so local
+and CI runs stay identical.
+
+## Project layout
+
+```
+app/
+  core/          settings, app factory, database, logging
+  routers/       health check and versioned API routers (v1/)
+  middleware/    request IDs and request logging
+  exceptions/    domain errors and the global error handlers
+  schemas/       request, response and error schemas
+  models/        SQLAlchemy models (Base with naming convention)
+  dependencies/  FastAPI dependencies, such as SessionDep
+  enums/         shared enums (Environment, LogLevel)
+alembic/         migration environment and versions
+docker/          PostgreSQL test database init SQL
+tests/           unit/, integration/, feature/ and PostgreSQL fixtures
+scripts/         test launcher
+docs/            operational guides
+```
+
+Architectural conventions are in
+[.claude/rules/architecture.md](.claude/rules/architecture.md).
+
+## Further reading
+
+- [Local PostgreSQL](docs/local-postgres.md)
+- [Database migrations](docs/migrations.md)
+- [Database tests](docs/database-tests.md)
+- [Request IDs](docs/request-ids.md)
+- [HTTP request logging](docs/request-logging.md)

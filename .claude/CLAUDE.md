@@ -15,10 +15,21 @@ when there is a concrete requirement for them.
 ## Technology Stack
 
 - Python 3.14
-- FastAPI
-- Uvicorn
-- Pydantic
+- FastAPI and Uvicorn
+- Pydantic and pydantic-settings
+- SQLAlchemy 2 (async) with the psycopg 3 driver and PostgreSQL 18
+- Alembic for migrations
+- Loguru for logging, not the standard logging module
 - uv for dependency and environment management
+- Docker Compose for local PostgreSQL and the isolated test suite
+
+Testing and tooling:
+
+- pytest. Mark async tests with `pytest.mark.anyio`. pytest-asyncio is
+  not installed.
+- httpx2 with asgi-lifespan for async HTTP test clients
+  (`from httpx2 import AsyncClient`). The `httpx` package is not installed.
+- Ruff for linting and formatting.
 
 Refer to pyproject.toml for installed dependencies and versions.
 
@@ -132,13 +143,29 @@ Run Python commands:
 
     uv run python <command>
 
-Run the development server once the application is initialized:
+Run the development server. It needs a .env copied from .env.example
+with a non-empty DB_PASSWORD (see README.md):
 
-    uv run uvicorn app.main:app --reload
+    uv run uvicorn app.main:app --reload --no-access-log
 
-Run automated tests:
+Run the quick test suite. Tests that need PostgreSQL are skipped,
+including the online Alembic upgrade and check:
 
     uv run pytest -v
+
+Run the full suite in disposable, network-isolated Docker containers.
+CI runs only this command, and it does not run Ruff. Extra arguments
+go to pytest. See docs/database-tests.md:
+
+    bash scripts/test-postgres.sh -v
+
+Create and apply database migrations. Online commands connect to the
+database in the application settings (.env or environment variables),
+so confirm the target first. See docs/migrations.md:
+
+    uv run alembic revision --autogenerate -m "<change>"
+    uv run alembic upgrade head
+    uv run alembic check
 
 Check code quality:
 
