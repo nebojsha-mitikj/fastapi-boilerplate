@@ -43,5 +43,7 @@ if context.config.cmd_opts is not None:
 
 if context.is_offline_mode():
     run_migrations()
+elif "connection" in context.config.attributes:
+    run_migrations(context.config.attributes["connection"])
 else:
     asyncio.run(run_online())

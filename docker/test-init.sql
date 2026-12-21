@@ -1,0 +1,4 @@
+\getenv test_password TEST_DB_PASSWORD
+CREATE ROLE fastapi_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+    PASSWORD :'test_password';
+GRANT USAGE, CREATE ON SCHEMA public TO fastapi_test;

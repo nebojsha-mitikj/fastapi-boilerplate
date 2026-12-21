@@ -35,10 +35,12 @@ Stop with `docker compose down`. Adding `-v` deletes the named volume.
 Use `DB_HOST=127.0.0.1` when running the API on the host. Keep the
 database name, username, port and initial password used by Compose.
 
-Run the read-only connection test against local PostgreSQL.
+Run the connection test in a separate, disposable PostgreSQL container.
+It uses its own credentials and leaves the development database alone.
+See [Database tests](database-tests.md) for the full suite.
 
 ```bash
-RUN_POSTGRES_TESTS=1 uv run pytest tests/integration/test_postgres.py -v
+bash scripts/test-postgres.sh tests/integration/test_postgres.py -v
 ```
 
 Inject `SessionDep` from `app.dependencies.database` in a route and pass

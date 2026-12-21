@@ -9,6 +9,8 @@ from app.core.config import Settings
 from app.core.factory import create_app
 from app.enums.environment import Environment
 
+pytest_plugins = ("tests.postgres",)
+
 
 @pytest.fixture
 def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,0 +1,47 @@
+services:
+  postgres_test:
+    image: postgres:18
+    network_mode: none
+    command:
+      - postgres
+      - -c
+      - listen_addresses=
+      - -c
+      - cluster_name=fastapi_test_${TEST_RUN_ID:?Use scripts/test-postgres.sh}
+    environment:
+      POSTGRES_DB: fastapi_test
+      POSTGRES_PASSWORD: ${TEST_ADMIN_PASSWORD:?Missing bootstrap password}
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256
+      TEST_DB_PASSWORD: ${TEST_DB_PASSWORD:?Missing test password}
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - /tmp/fastapi-pg-${TEST_RUN_ID}/socket:/run/postgresql
+      - ./docker/test-init.sql:/docker-entrypoint-initdb.d/01-test.sql:ro
+    healthcheck:
+      test: >-
+        test "$$(cat /proc/1/comm)" = postgres &&
+        PGPASSWORD="$${TEST_DB_PASSWORD}" psql -Xw -h /run/postgresql
+        -U fastapi_test -d fastapi_test -c 'SELECT 1' >/dev/null
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  tests:
+    profiles: [isolated]
+    network_mode: none
+    build:
+      context: /tmp/fastapi-pg-${TEST_RUN_ID}/project
+      dockerfile_inline: |
+        FROM ghcr.io/astral-sh/uv:0.14.0-python3.14-trixie-slim
+        WORKDIR /suite
+        COPY pyproject.toml uv.lock ./
+        RUN uv sync --locked --no-install-project
+        COPY . .
+        ENTRYPOINT ["/suite/.venv/bin/python", "-m", "pytest"]
+    environment:
+      RUN_POSTGRES_TESTS: "1"
+      TEST_RUN_ID: ${TEST_RUN_ID}
+      TEST_DB_PASSWORD: ${TEST_DB_PASSWORD}
+    volumes:
+      - /tmp/fastapi-pg-${TEST_RUN_ID}/socket:/tmp/fastapi-pg-${TEST_RUN_ID}/socket:ro
