@@ -3,14 +3,15 @@
 A reusable FastAPI starting point for production REST APIs: layered
 architecture, typed settings, structured JSON logging, a consistent error
 envelope, async SQLAlchemy with PostgreSQL, Alembic migrations and an
-isolated, containerized test suite.
+isolated, containerized test suite and a production Docker image.
 
 Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
 
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.14 when needed)
-- Docker Engine with Docker Compose, for PostgreSQL and the full test suite
+- Docker Engine with Docker Compose and BuildKit, for PostgreSQL, tests
+  and production image builds
 - Bash, OpenSSL and GNU coreutils (Linux), for the test launcher
 
 ## Getting started
@@ -55,6 +56,65 @@ uv run alembic check
 Stop with `docker compose down`. Adding `-v` deletes the database volume.
 See [Local PostgreSQL](docs/local-postgres.md) and
 [Database migrations](docs/migrations.md).
+
+## Production container
+
+Build the release image from the repository root:
+
+```bash
+docker build --pull --tag fastapi-boilerplate:local .
+bash scripts/test-image.sh fastapi-boilerplate:local
+```
+
+The multi-stage Dockerfile installs only locked runtime dependencies
+with uv, then copies the virtual environment, application and Alembic
+files into a slim Python 3.14 runtime. The final image has no uv,
+development dependencies or tests. The application runs as UID/GID
+10001 and serves HTTP on port 8000 using one Uvicorn process, without
+reload or duplicate Uvicorn access logs.
+
+The build context excludes local environment files, Git metadata,
+tests and local virtual environments. Keep credentials out of source
+code; inject deployment-specific settings at runtime. Do not pass
+secrets as build arguments or copy them into the image.
+
+The smoke test uses disposable credentials, disabled networking and
+a read-only root filesystem. It checks liveness, request IDs, disabled
+production documentation, the non-root runtime, the absence of
+development tooling and the offline migration command. It does not
+connect to PostgreSQL or require a local .env, and removes its container
+after the run.
+
+To run the image with a real database, provide the required settings
+from a separate deployment environment file or your deployment platform:
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 \
+  --env-file /secure/path/to/deployment.env \
+  fastapi-boilerplate:local
+```
+
+The file is external to this repository and image. Use Docker's
+unquoted `KEY=value` syntax and set `APP_ENV`, `APP_URL`, `DB_HOST`,
+`DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for the intended
+environment. Set `DB_PORT` if needed. The database host must be reachable
+from the container; its loopback address is not the host machine.
+Application logs go to stdout in staging and production.
+
+The image contains Alembic so deployment can run migrations separately
+from starting the API. Confirm the target and network configuration
+before running an online migration:
+
+```bash
+docker run --rm --env-file /secure/path/to/deployment.env \
+  fastapi-boilerplate:local alembic upgrade head
+```
+
+The API does not automatically run migrations at startup. The Docker
+health check uses `/health` and verifies liveness, not database readiness.
+Database readiness, image publishing and deployment are separate work.
+The Python base image tag tracks patch updates; rebuild periodically.
+The dependency audit does not scan the base image's OS packages.
 
 ## Tests and code quality
 
@@ -156,13 +216,15 @@ uv lock --check
 
 ## Continuous integration
 
-`.github/workflows/tests.yml` runs two independent jobs on pull requests
+`.github/workflows/tests.yml` runs three independent jobs on pull requests
 and pushes to `main`:
 
 - `quality`: locked dependency installation, Ruff linting and formatting,
   ty, database-free tests and a dependency vulnerability audit.
 - `postgres`: the full network-isolated PostgreSQL suite, migration
   checks and application branch coverage.
+- `image`: build the production image and smoke-test it without a
+  database. See Production container above.
 
 Reproduce the quality checks locally without modifying files:
 
@@ -186,7 +248,8 @@ Reproduce the PostgreSQL job locally:
 bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
 ```
 
-No staging or production database credentials are needed by either job.
+No staging or production database credentials are needed by any job.
+CI does not publish images or deploy the application.
 
 ## Project layout
 
@@ -203,7 +266,7 @@ app/
 alembic/         migration environment and versions
 docker/          PostgreSQL test database init SQL
 tests/           unit/, integration/, feature/ and PostgreSQL fixtures
-scripts/         test launcher
+scripts/         isolated database tests and production image smoke test
 docs/            operational guides
 ```
 

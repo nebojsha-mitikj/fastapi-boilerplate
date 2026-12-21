@@ -218,9 +218,22 @@ Audit locked runtime and development dependencies for known issues
 
     uv audit --locked
 
-CI runs both quality and isolated PostgreSQL jobs on pull requests and
-pushes to main. Keep both jobs free of deployment credentials. Do not
-suppress audit findings or weaken database isolation to make CI pass.
+Build and smoke-test the production image:
+
+    docker build --pull --tag fastapi-boilerplate:local .
+    bash scripts/test-image.sh fastapi-boilerplate:local
+
+Keep the production image separate from the database test image.
+Use locked runtime dependencies only, run as a non-root user and
+preserve the read-only filesystem smoke test. Inject settings at
+runtime, not build time. Keep Alembic available for explicit
+deployment migrations, never automatic API-startup migrations.
+The /health endpoint is liveness-only.
+
+CI runs quality, isolated PostgreSQL and production image jobs on
+pull requests and pushes to main. Keep all jobs free of real
+deployment credentials. Do not suppress audit findings or weaken
+database isolation to make CI pass.
 
 ## Architecture
 

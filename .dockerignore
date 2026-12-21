@@ -1,0 +1,18 @@
+# Allow only the production build inputs into the build context.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+!alembic/
+!alembic/**
+!alembic.ini
+
+# Exclude generated files and common secret formats even under source directories.
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/.git/
+**/*.pem
+**/*.key
