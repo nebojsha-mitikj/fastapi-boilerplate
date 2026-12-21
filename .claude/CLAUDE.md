@@ -31,6 +31,7 @@ Testing and tooling:
   (`from httpx2 import AsyncClient`). The `httpx` package is not installed.
 - Ruff for linting and formatting.
 - ty for static type checking.
+- pytest-cov for application statement and branch coverage.
 
 Refer to pyproject.toml for installed dependencies and versions.
 
@@ -155,10 +156,25 @@ including the online Alembic upgrade and check:
     uv run pytest -v
 
 Run the full suite in disposable, network-isolated Docker containers.
-CI runs only this command, and it does not run Ruff. Extra arguments
-go to pytest. See docs/database-tests.md:
+CI runs this suite with coverage enabled. Extra arguments go to pytest.
+The script does not run Ruff or ty. See docs/database-tests.md:
 
     bash scripts/test-postgres.sh -v
+
+Measure local application coverage:
+
+    uv run --locked pytest --cov --cov-report=term-missing
+
+Generate a local HTML coverage report in htmlcov/:
+
+    uv run --locked pytest --cov --cov-report=html
+
+Run the full suite with coverage, as CI does:
+
+    bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
+
+Coverage is measured for app/ with branches enabled. There is no minimum
+threshold yet. Prioritize meaningful tests of business behavior.
 
 Create and apply database migrations. Online commands connect to the
 database in the application settings (.env or environment variables),

@@ -64,7 +64,7 @@ See [Local PostgreSQL](docs/local-postgres.md) and
 bash scripts/test-postgres.sh -v
 ```
 
-This is the command CI runs. Each run:
+CI runs the same suite with coverage enabled. Each run:
 
 1. Builds a test image from `uv.lock` (`uv sync --locked` fails if the lock
    file is out of date).
@@ -116,6 +116,33 @@ affected by a signature change, even when their files are unchanged.
 An unawaited coroutine fails the check. Run pytest separately to check
 runtime behavior.
 
+### Test coverage
+
+Measure application statement and branch coverage with pytest-cov.
+Tests and Alembic migration scripts are outside the application coverage
+scope. Coverage is opt-in and leaves ordinary pytest commands unchanged.
+
+```bash
+# Quick run, without PostgreSQL
+uv run --locked pytest --cov --cov-report=term-missing
+
+# Quick run with a browsable report at htmlcov/index.html
+uv run --locked pytest --cov --cov-report=term-missing --cov-report=html
+
+# Full run, including PostgreSQL integration tests
+bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
+```
+
+The report shows missing lines, partially covered branches and a total
+percentage. Use the full suite for the most representative baseline.
+There is no minimum coverage threshold yet. Add meaningful tests for
+uncovered behavior instead of optimizing for the percentage alone.
+
+Local HTML and coverage data are ignored by Git. The isolated test
+container is disposable, so its coverage output is reported in the
+terminal and CI logs. Reports written inside that container are removed
+with it.
+
 ### Quick local checks
 
 ```bash
@@ -129,9 +156,16 @@ uv lock --check
 
 ## Continuous integration
 
-`.github/workflows/tests.yml` runs `bash scripts/test-postgres.sh -v` on pull
-requests and pushes to `main`. Keep new checks inside that script so local
-and CI runs stay identical.
+`.github/workflows/tests.yml` runs the full isolated suite on pull requests
+and pushes to `main`, with branch coverage in the job logs. Run the same
+command locally to reproduce it:
+
+```bash
+bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
+```
+
+Linting and static type checking remain separate local checks until
+independent CI quality checks are added.
 
 ## Project layout
 

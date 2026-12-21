@@ -2,11 +2,22 @@
 
 Run the full suite from the repository root on Linux with Bash, OpenSSL,
 GNU coreutils, Docker Engine and Docker Compose. GitHub Actions uses the
-same command on an Ubuntu runner.
+same suite with coverage enabled on an Ubuntu runner.
 
 ```bash
 bash scripts/test-postgres.sh -v
 ```
+
+To measure application statement and branch coverage, run the same
+command used in CI:
+
+```bash
+bash scripts/test-postgres.sh -v --cov --cov-report=term-missing
+```
+
+The report is printed before the disposable test container is removed.
+The Docker suite includes PostgreSQL integration tests that quick local
+coverage runs skip. No minimum coverage threshold is currently enforced.
 
 Pass pytest arguments to select a test or stop at the first failure.
 

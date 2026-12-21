@@ -24,6 +24,7 @@ dev = [
     "pre-commit>=4.7,<5",
     "pre-commit-hooks>=6,<7",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
     "ty>=1.5,<2",
 ]
@@ -47,3 +48,11 @@ include = ["app", "tests", "alembic"]
 
 [tool.ty.rules]
 unused-coroutine = "error"
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+precision = 2
