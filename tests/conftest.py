@@ -18,7 +18,17 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def settings(clean_environment: None) -> Settings:
+def database_environment(
+    clean_environment: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DB_DATABASE", "fastapi_test")
+    monkeypatch.setenv("DB_USERNAME", "test_user")
+    monkeypatch.setenv("DB_PASSWORD", "test-only")
+
+
+@pytest.fixture
+def settings(database_environment: None) -> Settings:
     # noinspection PyArgumentList
     return Settings(
         _env_file=None,

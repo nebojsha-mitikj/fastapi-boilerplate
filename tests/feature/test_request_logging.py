@@ -105,7 +105,7 @@ def test_disabled_in_testing(client: TestClient, logs: list[str]) -> None:
 
 
 def test_environment_overrides(
-    clean_environment: None,
+    database_environment: None,
     monkeypatch: pytest.MonkeyPatch,
     logs: list[str],
 ) -> None:

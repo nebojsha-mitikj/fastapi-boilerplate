@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from pydantic import AnyHttpUrl, ValidationError
+from pydantic import AnyHttpUrl, SecretStr, ValidationError
 
 from app.core.config import Settings
 from app.enums.environment import Environment
@@ -13,23 +13,26 @@ def test_default_settings(settings: Settings) -> None:
     assert settings.app_debug is False
     assert settings.app_timezone == "UTC"
     assert settings.api_v1_prefix == "/api/v1"
+    assert settings.db_host == "127.0.0.1"
+    assert settings.db_port == 5432
     assert settings.log_level == LogLevel.INFO
     assert settings.log_file_enabled is False
     assert settings.log_file_rotation == "00:00"
 
 
 @pytest.mark.parametrize(
-    ("field", "config"),
-    [
-        ("app_env", {"app_url": "http://testserver"}),
-        ("app_url", {"app_env": "testing"}),
-    ],
+    "field",
+    ["app_env", "app_url", "db_database", "db_username", "db_password"],
 )
 def test_required_settings(
-    clean_environment: None,
+    settings: Settings,
     field: str,
-    config: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    config = settings.model_dump()
+    del config[field]
+    monkeypatch.delenv(field.upper(), raising=False)
+
     with pytest.raises(ValidationError) as exc_info:
         # noinspection PyArgumentList
         Settings(_env_file=None, **config)
@@ -47,10 +50,16 @@ def test_required_settings(
         ("app_url", "invalid-url"),
         ("app_url", "ftp://example.com"),
         ("log_level", "INVALID"),
+        ("db_port", "0"),
+        ("db_port", "65536"),
+        ("db_host", ""),
+        ("db_username", ""),
+        ("db_database", ""),
+        ("db_password", ""),
     ],
 )
 def test_invalid_settings_are_rejected(
-    clean_environment: None,
+    database_environment: None,
     field: str,
     value: str,
 ) -> None:
@@ -77,7 +86,7 @@ def test_invalid_settings_are_rejected(
     ],
 )
 def test_environment_helpers(
-    clean_environment: None,
+    database_environment: None,
     environment: Environment,
     is_local: bool,
     is_testing: bool,
@@ -105,7 +114,7 @@ def test_settings_are_immutable(settings: Settings) -> None:
 
 
 def test_environment_variables_override_env_file(
-    clean_environment: None,
+    database_environment: None,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -136,11 +145,28 @@ def test_env_example_is_valid(
     assert env_file.is_file()
 
     # noinspection PyArgumentList
-    settings = Settings(_env_file=env_file)
+    settings = Settings(_env_file=env_file, db_password=SecretStr("test-only"))
 
+    assert settings.db_database == "fastapi"
+    assert settings.db_username == "fastapi"
     assert settings.app_env == Environment.LOCAL
     assert settings.app_name == "FastAPI Boilerplate"
     assert settings.app_url == AnyHttpUrl("http://localhost:8000")
     assert settings.log_file_enabled is False
     assert settings.log_file_rotation == "00:00"
     assert settings.log_file_retention == "7 days"
+
+
+def test_database_url(settings: Settings) -> None:
+    password = "test@:/#%?"
+    config = settings.model_copy(update={"db_password": SecretStr(password)})
+    url = config.database_url
+
+    assert url.drivername == "postgresql+psycopg"
+    assert url.database == config.db_database
+    assert url.username == config.db_username
+    assert url.host == config.db_host
+    assert url.port == config.db_port
+    assert url.password == password
+    assert password not in repr(config)
+    assert password not in str(url)

@@ -29,3 +29,23 @@ Run `docker compose up -d --wait --force-recreate postgres`, reconnect,
 and repeat the query. The cluster identifier should stay the same.
 
 Stop with `docker compose down`. Adding `-v` deletes the named volume.
+
+## FastAPI sessions
+
+Use `DB_HOST=127.0.0.1` when running the API on the host. Keep the
+database name, username, port and initial password used by Compose.
+
+Run the read-only connection test against local PostgreSQL.
+
+```bash
+RUN_POSTGRES_TESTS=1 uv run pytest tests/integration/test_postgres.py -v
+```
+
+Inject `SessionDep` from `app.dependencies.database` in a route and pass
+the session to the service. Use `async with session.begin()` around
+the full write operation, before its first query. A successful block
+commits. An exception rolls it back. Request cleanup closes the session
+and discards any uncommitted changes.
+
+Each app lifespan owns one engine. The first query opens a connection.
+The liveness endpoint and default tests require no running database.
