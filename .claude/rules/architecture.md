@@ -140,6 +140,12 @@ Expose `GET /health` as an unversioned liveness check. Return HTTP 200
 with `{"status": "ok"}` when the application can respond. Keep this
 endpoint independent of databases and external services.
 
+Expose `GET /ready` separately as a database readiness check. Use
+SessionDep to execute SELECT 1 within a two-second query timeout.
+Return HTTP 200 with {"status": "ready"} on success, or the standard
+HTTP 503 error envelope on database failure or timeout. Do not expose
+connection details. Keep Docker liveness independent of readiness.
+
 ### app/routers/v1/
 
 Version 1 of the public API.
@@ -215,6 +221,19 @@ Use descriptive names such as:
 Keep database models separate from public API schemas.
 
 Only expose fields explicitly intended for API consumers.
+
+#### app/schemas/pagination.py
+
+Use PaginationParams for page and per_page (1-based pages, default
+20 items, maximum 100). Define resource-specific filters and sort
+fields in one typed query model; reject unknown parameters and use
+explicit SQLAlchemy expressions for allowed sort fields. Return
+Page[ResourceResponse] with data and meta for paginated collections.
+
+Use app/core/pagination.py for ordered, unpaginated SQLAlchemy selects
+with one row per item. Apply authorization and filters before counting
+and paginating; include a unique tie-breaker in the ordering.
+See docs/api-collections.md.
 
 #### app/schemas/error.py
 

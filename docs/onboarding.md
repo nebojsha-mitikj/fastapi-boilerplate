@@ -59,10 +59,13 @@ uv run --locked uvicorn app.main:app --reload --no-access-log
 You should see:
 
 - <http://localhost:8000/health> returning `{"status":"ok"}`.
+- <http://localhost:8000/ready> returning `{"status":"ready"}` with PostgreSQL running.
 - <http://localhost:8000/docs> showing Swagger UI.
 - An X-Request-ID response header when you inspect an HTTP response.
 
-Health checks verify application liveness, not database connectivity.
+The /health check verifies application liveness; /ready checks database
+connectivity. A database outage can make /ready return 503 while /health
+still returns 200.
 Stop the API with Ctrl+C. Stop PostgreSQL with `docker compose down`
 when finished; do not add `-v` unless you deliberately want to delete
 the local database volume.
@@ -87,6 +90,8 @@ before making changes manually or with AI.
 Introduce new layers or dependencies only when there is a concrete
 requirement. Keep HTTP details in the API layer, and use the existing
 settings, session dependencies, error handling and logging conventions.
+Follow the [collection endpoint conventions](api-collections.md) for
+pagination, filters and sorting.
 
 ## 4. Everyday development
 

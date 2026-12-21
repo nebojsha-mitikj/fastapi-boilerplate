@@ -35,6 +35,7 @@ uv run uvicorn app.main:app --reload --no-access-log
 ```
 
 - Liveness: <http://localhost:8000/health>
+- Database readiness: <http://localhost:8000/ready> (requires PostgreSQL)
 - API docs: <http://localhost:8000/docs> (disabled in production)
 - Versioned endpoints live under `/api/v1`.
 
@@ -114,7 +115,8 @@ docker run --rm --env-file /secure/path/to/deployment.env \
 
 The API does not automatically run migrations at startup. The Docker
 health check uses `/health` and verifies liveness, not database readiness.
-Database readiness, image publishing and deployment are separate work.
+Use /ready for database connectivity checks. Image publishing and
+deployment are separate work.
 The Python base image tag tracks patch updates; rebuild periodically.
 The dependency audit does not scan the base image's OS packages.
 
@@ -277,6 +279,7 @@ Architectural conventions are in
 
 ## Further reading
 
+- [Collection endpoints and readiness](docs/api-collections.md)
 - [Local PostgreSQL](docs/local-postgres.md)
 - [Database migrations](docs/migrations.md)
 - [Database tests](docs/database-tests.md)
