@@ -17,7 +17,7 @@ Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
 
 ```bash
 uv sync
-cp .env.example .env
+cp -n .env.example .env
 uv run python -c 'import secrets; print(secrets.token_hex(24))'
 ```
 
@@ -38,6 +38,12 @@ The API connects to PostgreSQL on its first query, so it starts without a
 running database.
 
 ## Local PostgreSQL and migrations
+
+> **Warning**
+> Online Alembic commands use the application's database
+> configuration. Verify the target database before running
+> migrations, especially when using staging or production
+> credentials.
 
 ```bash
 docker compose up -d --wait postgres
@@ -63,8 +69,9 @@ This is the command CI runs. Each run:
    file is out of date).
 2. Starts a disposable, network-isolated PostgreSQL 18 database in memory
    with new credentials.
-3. Runs pytest in the test container. The first test that uses the
-   database applies all migrations and runs `alembic check`.
+3. Runs pytest in the test container. The transactional database
+   fixtures apply migrations to head and run Alembic's schema
+   consistency check.
 4. Removes its containers, image and temporary files, also after failures
    or interruption.
 

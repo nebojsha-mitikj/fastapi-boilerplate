@@ -76,8 +76,9 @@ fresh `Application`, a `FastAPI` subclass that keeps the supplied
 settings on `self.settings`.
 
 - Configure the application title and debug flag.
-- Allow debug mode only in local and testing environments,
-  regardless of the `APP_DEBUG` configuration value.
+- Enable debug mode only when `APP_DEBUG` is true and the
+  environment is local or testing.
+- Always disable debug mode in staging and production.
 - Disable Swagger UI, ReDoc and the OpenAPI endpoint in production.
 - Register the health router at the root and the v1 router under
   `settings.api_v1_prefix`.
@@ -181,8 +182,12 @@ Use modern SQLAlchemy typed mappings.
 
 Define models on `Base` from `app.models.base`. Its naming convention
 names keys, indexes and constraints, so give check constraints only a
-short name such as `positive_quantity`. Import each model in
-`app/models/__init__.py` and add it to `__all__` so Alembic detects it.
+short name such as `positive_quantity`.
+
+- Import each model in `app/models/__init__.py` so SQLAlchemy
+  registers it with `Base.metadata` and Alembic detects it.
+- Include each imported model in `__all__`.
+
 See docs/migrations.md.
 
 Avoid HTTP-specific logic, external API communication and
