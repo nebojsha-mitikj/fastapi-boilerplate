@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.16,<2",
     "fastapi>=0.168.3",
     "loguru>=0.8.0",
     "psycopg[binary]>=3.2,<4",
@@ -32,3 +33,6 @@ line-length = 88
 
 [tool.ruff.lint]
 extend-select = ["I", "UP", "B", "W292"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]
