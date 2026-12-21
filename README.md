@@ -16,6 +16,8 @@ Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
 
 ## Getting started
 
+New contributors: follow the [developer onboarding guide](docs/onboarding.md).
+
 ```bash
 uv sync --locked
 uv run --locked pre-commit install
