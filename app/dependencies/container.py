@@ -3,6 +3,7 @@ from dishka.integrations.fastapi import FastapiProvider
 
 from app.core.config import Settings
 from app.dependencies.database import DatabaseProvider
+from app.dependencies.task_management import TaskManagementProvider
 
 
 class SettingsProvider(Provider):
@@ -14,6 +15,7 @@ def create_container(settings: Settings, *providers: Provider) -> AsyncContainer
         SettingsProvider(),
         DatabaseProvider(),
         FastapiProvider(),
+        TaskManagementProvider(),
         *providers,
         context={Settings: settings},
     )

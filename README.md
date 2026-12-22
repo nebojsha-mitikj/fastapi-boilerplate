@@ -1,5 +1,9 @@
 # FastAPI Boilerplate
 
+This is the disposable Project and Task CRUD example branch. See the
+[task management example](docs/task-management.md) for setup and a walkthrough.
+Do not deploy these unauthenticated demo endpoints or merge them into main.
+
 A reusable FastAPI starting point for production REST APIs: layered
 architecture, typed settings, structured JSON logging, a consistent error
 envelope, async SQLAlchemy with PostgreSQL, Alembic migrations and an
@@ -221,7 +225,7 @@ uv lock --check
 ## Continuous integration
 
 `.github/workflows/tests.yml` runs three independent jobs on pull requests
-and pushes to `main`:
+and pushes to `main` or `example/crud`:
 
 - `quality`: locked dependency installation, Ruff linting and formatting,
   ty, database-free tests and a dependency vulnerability audit.
