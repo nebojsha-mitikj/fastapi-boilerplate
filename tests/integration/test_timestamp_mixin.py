@@ -25,7 +25,6 @@ async def test_timestamp_defaults_and_update(db_session: AsyncSession) -> None:
     item = TimestampProbe(name="Initial")
     db_session.add(item)
     await db_session.flush()
-    await db_session.refresh(item)
     created = item.created_at
     assert created.utcoffset() is not None
     assert item.updated_at == created
@@ -36,7 +35,7 @@ async def test_timestamp_defaults_and_update(db_session: AsyncSession) -> None:
     await db_session.flush()
     item.name = "Edited"
     await db_session.flush()
-    await db_session.refresh(item)
     assert item.created_at == created
+    assert item.updated_at == created
     assert item.updated_at > previous
     assert item.updated_at.utcoffset() is not None

@@ -146,6 +146,12 @@ when every endpoint can return them. `AUTH_RESPONSES` groups 401 and 403.
 These declarations document behavior. The exception handlers produce the
 actual responses. Treat the shared dictionaries as constants.
 
+The quick suite checks every documented 422 in the application OpenAPI schema.
+If a test reports a method and path, include VALIDATION_RESPONSE in that
+operation's responses. FastAPI otherwise generates its own validation schema
+for typical routes with path, query or body inputs. Routes with no 422 stay
+unchanged. See tests/feature/test_openapi_contract.py.
+
 #### app/routers/health.py
 
 Expose `GET /health` as an unversioned liveness check. Return HTTP 200
@@ -219,8 +225,11 @@ when adding these columns to a model. PostgreSQL supplies both timestamps
 on insert. SQLAlchemy sets updated_at on updates that omit that column.
 Raw SQL writers must set it themselves. PostgreSQL now() uses transaction
 start time, so multiple writes in one transaction can share a timestamp.
-If the response needs a generated value, flush and explicitly refresh
-updated_at before async serialization.
+For ordinary ORM writes, await session.flush() before serializing the model.
+The mixin enables eager_defaults and marks updated_at with FetchedValue so
+PostgreSQL RETURNING supplies the value without a manual refresh. A model
+overriding __mapper_args__ must preserve eager_defaults=True. FetchedValue
+does not install a database trigger. See tests/integration/test_timestamp_mixin.py.
 
 ### app/schemas/
 
