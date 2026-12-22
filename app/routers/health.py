@@ -1,18 +1,17 @@
 import asyncio
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.dependencies.database import SessionDep
-from app.schemas.error import ErrorResponse
+from app.routers.responses import SERVICE_UNAVAILABLE_RESPONSE, Responses
 
 router = APIRouter(tags=["Health"])
 
 READINESS_TIMEOUT_SECONDS = 2
-READINESS_RESPONSES: dict[int | str, dict[str, Any]] = {
-    503: {"model": ErrorResponse, "description": "Database unavailable"},
+READINESS_RESPONSES: Responses = {
+    503: {**SERVICE_UNAVAILABLE_RESPONSE[503], "description": "Database unavailable"},
 }
 
 

@@ -134,6 +134,18 @@ database queries directly inside routers.
 Simple CRUD operations may access the database directly when
 additional layers provide no meaningful benefit.
 
+#### app/routers/responses.py
+
+Use the typed OpenAPI response definitions on routes where they apply.
+For example, a DELETE with an integer path parameter that can fail with a
+missing resource or a conflict can declare
+`responses=VALIDATION_RESPONSE | NOT_FOUND_RESPONSE | CONFLICT_RESPONSE`.
+Include `VALIDATION_RESPONSE` on routes with validated inputs so OpenAPI
+describes our own 422 envelope. Group common errors at router level only
+when every endpoint can return them. `AUTH_RESPONSES` groups 401 and 403.
+These declarations document behavior. The exception handlers produce the
+actual responses. Treat the shared dictionaries as constants.
+
 #### app/routers/health.py
 
 Expose `GET /health` as an unversioned liveness check. Return HTTP 200
@@ -198,6 +210,17 @@ See docs/migrations.md.
 
 Avoid HTTP-specific logic, external API communication and
 application workflow orchestration.
+
+#### app/models/mixins.py
+
+Import `TimestampMixin` from `app.models.mixins` and opt in with
+`class Project(TimestampMixin, Base):`. Generate and review the migration
+when adding these columns to a model. PostgreSQL supplies both timestamps
+on insert. SQLAlchemy sets updated_at on updates that omit that column.
+Raw SQL writers must set it themselves. PostgreSQL now() uses transaction
+start time, so multiple writes in one transaction can share a timestamp.
+If the response needs a generated value, flush and explicitly refresh
+updated_at before async serialization.
 
 ### app/schemas/
 
@@ -406,6 +429,16 @@ translate exceptions into the standard error envelope. Call it from
   echoing submitted values.
 - Convert Starlette `HTTPException` into the envelope, preserving headers.
 - Handle uncaught `Exception` as a logged `500` with a generic message.
+
+Use `UnauthorizedError` for Bearer authentication challenges.
+`RateLimitExceededError(retry_after_seconds=30)` adds a Retry-After header.
+Omit the delay if unknown. `UnprocessableEntityError` represents a semantic
+rejection distinct from automatic request validation. Use `ExternalServiceError`
+for a bad upstream response and `ServiceUnavailableError` for temporary outages.
+
+Keep public validation text in `app/exceptions/validation_messages.py`.
+Unknown types receive a generic message. Never interpolate raw error input,
+context or exception text.
 
 ### app/middleware/
 

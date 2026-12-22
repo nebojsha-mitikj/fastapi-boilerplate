@@ -11,23 +11,27 @@ from starlette.exceptions import HTTPException
 from app.exceptions.base import (
     ConflictError,
     DomainError,
+    ExternalServiceError,
     ForbiddenError,
+    RateLimitExceededError,
     ResourceNotFoundError,
+    ServiceUnavailableError,
+    UnauthorizedError,
+    UnprocessableEntityError,
 )
+from app.exceptions.validation_messages import VALIDATION_MESSAGES
 from app.schemas.error import ErrorResponse
 
 DOMAIN_STATUS = {
-    ResourceNotFoundError: 404,
-    ForbiddenError: 403,
-    ConflictError: 409,
     DomainError: 400,
-}
-
-VALIDATION_MESSAGES = {
-    "missing": "This field is required.",
-    "json_invalid": "Invalid JSON.",
-    "int_parsing": "Enter a valid integer.",
-    "string_type": "Enter a valid string.",
+    UnauthorizedError: 401,
+    ForbiddenError: 403,
+    ResourceNotFoundError: 404,
+    ConflictError: 409,
+    UnprocessableEntityError: 422,
+    RateLimitExceededError: 429,
+    ExternalServiceError: 502,
+    ServiceUnavailableError: 503,
 }
 
 
@@ -48,7 +52,18 @@ def domain_handler(
     status_code: int,
 ) -> Callable[[Request, DomainError], Awaitable[JSONResponse]]:
     async def handle(request: Request, exc: DomainError) -> JSONResponse:
-        return error_response(status_code, exc.code, exc.public_message)
+        headers: dict[str, str] = {}
+        if isinstance(exc, UnauthorizedError):
+            headers["WWW-Authenticate"] = "Bearer"
+        elif (
+            isinstance(exc, RateLimitExceededError)
+            and exc.retry_after_seconds is not None
+        ):
+            headers["Retry-After"] = str(exc.retry_after_seconds)
+
+        return error_response(
+            status_code, exc.code, exc.public_message, headers=headers
+        )
 
     return handle
 
