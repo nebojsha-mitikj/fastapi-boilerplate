@@ -135,17 +135,25 @@ async def db_session(
         yield session
 
 
+def session_factory_provider(
+    sessions: async_sessionmaker[AsyncSession],
+) -> Provider:
+    """Route a container's sessions through the test's savepoint factory."""
+
+    def session_factory_override() -> async_sessionmaker[AsyncSession]:
+        return sessions
+
+    provider = Provider()
+    provider.provide(session_factory_override, scope=Scope.APP, override=True)
+    return provider
+
+
 @pytest.fixture
 def db_app(
     db_settings: Settings,
     db_sessions: async_sessionmaker[AsyncSession],
 ) -> FastAPI:
-    def session_factory_override() -> async_sessionmaker[AsyncSession]:
-        return db_sessions
-
-    provider = Provider()
-    provider.provide(session_factory_override, scope=Scope.APP, override=True)
-    return create_app(db_settings, providers=(provider,))
+    return create_app(db_settings, providers=(session_factory_provider(db_sessions),))
 
 
 @pytest.fixture

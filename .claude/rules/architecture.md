@@ -244,6 +244,19 @@ PostgreSQL RETURNING supplies the value without a manual refresh. A model
 overriding __mapper_args__ must preserve eager_defaults=True. FetchedValue
 does not install a database trigger. See tests/integration/test_timestamp_mixin.py.
 
+#### app/models/types.py
+
+Map every enum column with `string_enum(EnumClass, name="<column>")`, e.g.
+`status: Mapped[OrderStatus] = mapped_column(string_enum(OrderStatus, name="status"))`.
+Define the enum as a `StrEnum` in `app/enums/`. The helper stores enum
+values, not member names, so the database matches the API. It uses VARCHAR
+sized to the longest value with a CHECK constraint named
+`ck_<table>_<column>` through the naming convention, and rejects strings
+outside the enum before they reach the database. Do not use native
+PostgreSQL enum types. Adding, renaming or removing a value changes the
+CHECK constraint and needs a migration; renaming a stored value also needs
+a data update. See tests/unit/test_model_types.py.
+
 ### app/schemas/
 
 Pydantic request and response schemas.
@@ -266,6 +279,18 @@ Use descriptive names such as:
 Keep database models separate from public API schemas.
 
 Only expose fields explicitly intended for API consumers.
+
+Write schemas follow the HTTP method:
+
+- `UserCreate` backs POST. Optional fields may have defaults.
+- `UserUpdate` backs PUT, which replaces every writable field. Declare all
+  of them without defaults. Declare nullable fields as `str | None` with no
+  default: omitting one returns 422, and sending `null` clears it. Never
+  derive an update schema from its create schema, because inherited
+  defaults would silently reset omitted fields.
+- Share field constraints between them through `Annotated` aliases in the
+  schema module, e.g. `UserName = Annotated[str, Field(min_length=1, max_length=100)]`.
+- Forbid unknown fields with `ConfigDict(extra="forbid")` on write schemas.
 
 #### app/schemas/pagination.py
 
@@ -567,6 +592,20 @@ Delegate business logic to services.
 
 Commands may execute services directly or dispatch background jobs.
 
+Structure each command module in two parts:
+
+- `async def run(settings: Settings, *providers: Provider)` opens
+  `create_container(settings, *providers)`, enters a `Scope.REQUEST`
+  scope, resolves the service and returns its result. The scope gives the
+  command one session, exactly like an HTTP request.
+- `main()` reads `get_settings()`, applies environment guards, calls
+  `run(settings)` and prints output. Run it with
+  `uv run python -m app.commands.<module>`.
+
+Seed and fixture data goes through a dedicated service that owns its
+transaction. Never relax the rules of normal services to create fixture
+states. Demo seeders refuse to run outside `APP_ENV=local`.
+
 ### tests/
 
 Automated tests and shared testing infrastructure.
@@ -575,7 +614,9 @@ Automated tests and shared testing infrastructure.
 
 Test individual functions, classes and business rules in isolation.
 
-Avoid unnecessary external dependencies.
+Avoid unnecessary external dependencies. A test that sends an HTTP request
+through `client` or `db_client` is a feature test, even when it needs no
+database, so place it in `tests/feature/`.
 
 #### tests/integration/
 
@@ -589,6 +630,12 @@ which only `bash scripts/test-postgres.sh` sets inside a
 network-isolated container. Never build database test settings from
 `get_settings()`, `.env` or the `settings` fixture.
 See docs/database-tests.md.
+
+Test a command through its `run(db_settings, session_factory_provider(db_sessions))`
+function. `session_factory_provider` from `tests/postgres.py` is the same
+override `db_app` uses, so the command's session joins the test transaction
+and is rolled back. Test `main()` separately in `tests/unit/` by replacing
+`get_settings` and `run`.
 
 #### tests/feature/
 
