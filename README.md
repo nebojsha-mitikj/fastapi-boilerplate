@@ -277,6 +277,24 @@ docs/            operational guides
 Architectural conventions are in
 [.claude/rules/architecture.md](.claude/rules/architecture.md).
 
+## Reference implementation
+
+The [`example/crud`](https://github.com/nebojsha-mitikj/fastapi-boilerplate/tree/example/crud)
+branch builds a small Project and Task API on this boilerplate. Start with its
+`docs/task-management.md`, which follows a request through every layer. It shows:
+
+- Models, `string_enum` columns and an Alembic migration
+- Create, update (PUT) and response schemas with validation
+- Class-based repositories and services wired with Dishka
+- Transactions, row locking and domain exceptions
+- Pagination, filtering and sorting
+- A seed command using a Dishka request scope, factories, and unit,
+  integration and feature tests
+
+Use it as a reference when implementing new functionality. It is rebased onto
+`main` when conventions change, and CI runs on it. Its endpoints have no
+authentication, so never merge it into `main` or deploy it.
+
 ## Further reading
 
 - [Collection endpoints and readiness](docs/api-collections.md)

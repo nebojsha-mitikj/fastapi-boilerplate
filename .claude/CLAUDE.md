@@ -249,3 +249,14 @@ and use one session per request.
 
 Keep architectural decisions consistent across the application.
 Introduce new layers only when they solve a concrete problem.
+
+## Reference implementation
+
+The `example/crud` branch is a worked Project and Task API covering every
+layer. When implementing new functionality, read it without switching
+branches, e.g. `git show example/crud:docs/task-management.md` or
+`git show example/crud:app/services/task_service.py`, and list its files with
+`git ls-tree -r --name-only example/crud app tests`. Follow the patterns, not
+the domain. Never merge or cherry-pick the example into main, and never
+copy its unauthenticated endpoints. If the example conflicts with
+.claude/rules/architecture.md, the rules win.
