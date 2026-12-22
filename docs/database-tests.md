@@ -72,9 +72,13 @@ async def test_database(db_session: AsyncSession, db_client: AsyncClient) -> Non
 ```
 
 Finish setup transactions before making requests. Each test gets one outer
-transaction. Its sessions and the overridden FastAPI session dependency use
+transaction. Its sessions and the overridden Dishka session factory use
 savepoints on that connection. Teardown rolls back the outer transaction,
-including writes committed through those sessions.
+including writes committed through those sessions. The normal REQUEST-scoped
+provider still creates and closes each HTTP session. For test-only routes on
+`db_app`, add `@inject` below the HTTP decorator and use
+`FromDishka[AsyncSession]`. For database-free mocks, supply an override
+provider to `create_app(settings, providers=(provider,))`.
 
 Keep requests sequential. Separate engines, background workers, other
 connections and sequence counters are outside this rollback guarantee.

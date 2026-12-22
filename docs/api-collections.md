@@ -72,14 +72,16 @@ boilerplate.
 ```python
 from typing import Annotated, Literal
 
+from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import paginate
-from app.dependencies.database import SessionDep
 from app.enums.sort_direction import SortDirection
 from app.models.user import User
+from app.routers.responses import VALIDATION_RESPONSE
 from app.schemas.pagination import Page, PaginationParams
 
 
@@ -94,13 +96,13 @@ class UserResponse(BaseModel):
     name: str
 
 
-router = APIRouter(prefix="/users", tags=["Users"])
+router = APIRouter(prefix="/users", tags=["Users"], route_class=DishkaRoute)
 
 
-@router.get("")
+@router.get("", responses=VALIDATION_RESPONSE)
 async def list_users(
     params: Annotated[UserQuery, Query()],
-    session: SessionDep,
+    session: FromDishka[AsyncSession],
 ) -> Page[UserResponse]:
     statement = select(User)
     # Apply any required access restrictions before filtering.

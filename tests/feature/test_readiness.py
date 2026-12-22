@@ -3,24 +3,25 @@ from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock
 
 import pytest
+from dishka import Provider, Scope
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.factory import create_app
-from app.dependencies.database import get_session
 from app.routers import health
 
 
 def test_readiness_is_ready(settings: Settings) -> None:
-    app = create_app(settings)
     session = AsyncMock(spec=AsyncSession)
 
     async def override() -> AsyncIterator[AsyncSession]:
         yield session
 
-    app.dependency_overrides[get_session] = override
+    provider = Provider()
+    provider.provide(override, scope=Scope.REQUEST, override=True)
+    app = create_app(settings, providers=(provider,))
 
     with TestClient(app) as client:
         response = client.get("/ready")
@@ -36,7 +37,6 @@ def test_readiness_is_ready(settings: Settings) -> None:
 def test_readiness_unavailable(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
-    app = create_app(settings)
     session = AsyncMock(spec=AsyncSession)
 
     if failure == "database":
@@ -52,7 +52,9 @@ def test_readiness_unavailable(
     async def override() -> AsyncIterator[AsyncSession]:
         yield session
 
-    app.dependency_overrides[get_session] = override
+    provider = Provider()
+    provider.provide(override, scope=Scope.REQUEST, override=True)
+    app = create_app(settings, providers=(provider,))
 
     with TestClient(app) as client:
         response = client.get("/ready")

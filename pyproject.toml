@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.16,<2",
+    "dishka>=1.10.1,<2",
     "fastapi>=0.168.3",
     "loguru>=0.8.0",
     "psycopg[binary]>=3.2,<4",

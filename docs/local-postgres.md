@@ -43,11 +43,14 @@ See [Database tests](database-tests.md) for the full suite.
 bash scripts/test-postgres.sh tests/integration/test_postgres.py -v
 ```
 
-Inject `SessionDep` from `app.dependencies.database` in a route and pass
-the session to the service. Use `async with session.begin()` around
+Dishka supplies one `AsyncSession` per request. Use plain typed
+constructor arguments in repositories and services. For direct session
+injection (as in readiness), use `FromDishka[AsyncSession]` with
+`APIRouter(route_class=DishkaRoute)`. Use `async with session.begin()` around
 the full write operation, before its first query. A successful block
 commits. An exception rolls it back. Request cleanup closes the session
 and discards any uncommitted changes.
 
-Each app lifespan owns one engine. The first query opens a connection.
+Each app container owns at most one engine, created lazily and disposed
+on shutdown. The first query opens a connection.
 The liveness endpoint and default tests require no running database.

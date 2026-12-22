@@ -5,7 +5,7 @@ architecture, typed settings, structured JSON logging, a consistent error
 envelope, async SQLAlchemy with PostgreSQL, Alembic migrations and an
 isolated, containerized test suite and a production Docker image.
 
-Python 3.14 · FastAPI · Pydantic · SQLAlchemy · Alembic · Loguru · uv
+Python 3.14 · FastAPI · Dishka · Pydantic · SQLAlchemy · Alembic · Loguru · uv
 
 ## Requirements
 
@@ -265,7 +265,7 @@ app/
   exceptions/    domain errors and the global error handlers
   schemas/       request, response and error schemas
   models/        SQLAlchemy models (Base with naming convention)
-  dependencies/  FastAPI dependencies, such as SessionDep
+  dependencies/  Dishka container and dependency providers
   enums/         shared enums (Environment, LogLevel)
 alembic/         migration environment and versions
 docker/          PostgreSQL test database init SQL

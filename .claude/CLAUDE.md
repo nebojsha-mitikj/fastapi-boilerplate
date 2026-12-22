@@ -18,6 +18,7 @@ when there is a concrete requirement for them.
 - FastAPI and Uvicorn
 - Pydantic and pydantic-settings
 - SQLAlchemy 2 (async) with the psycopg 3 driver and PostgreSQL 18
+- Dishka for dependency injection
 - Alembic for migrations
 - Loguru for logging, not the standard logging module
 - uv for dependency and environment management
@@ -62,6 +63,7 @@ Refer to pyproject.toml for installed dependencies and versions.
 - Avoid blocking operations inside asynchronous functions.
 - Avoid wildcard imports.
 - Avoid mutable default arguments.
+- Use descriptive parameters (e.g. `project_service`, `project_write_data`).
 - Avoid unnecessary comments and docstrings.
 - Document complex business rules and non-obvious decisions.
 
@@ -239,6 +241,11 @@ database isolation to make CI pass.
 
 Follow the architectural conventions defined in
 .claude/rules/architecture.md.
+
+Use Dishka providers for infrastructure and constructor injection for
+repositories and services. Inject them into async HTTP endpoints with
+`FromDishka` and `DishkaRoute`. Keep transaction ownership in services
+and use one session per request.
 
 Keep architectural decisions consistent across the application.
 Introduce new layers only when they solve a concrete problem.

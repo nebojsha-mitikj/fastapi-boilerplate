@@ -62,8 +62,9 @@ Use `get_settings()` to cache the runtime configuration.
 `async_sessionmaker` (`expire_on_commit=False`) and disposes the engine
 on exit.
 
-- Enter it only from the application lifespan, so each app lifespan owns
-  one engine. Do not create engines at module scope.
+- Enter it from the APP-scoped Dishka database provider or an explicit
+  CLI/job resource scope. Each app container owns at most one engine,
+  created lazily on first resolution. Do not create engines at module scope.
 - Do not connect at startup. The first query opens a connection, so
   `/health` and database-free tests run without PostgreSQL.
 - Keep `hide_parameters=True`, so SQL parameters stay out of logs
@@ -71,8 +72,8 @@ on exit.
 
 #### app/core/factory.py
 
-Define `create_app(settings: Settings) -> FastAPI`. Each call builds a
-fresh `Application`, a `FastAPI` subclass that keeps the supplied
+Define `create_app(settings: Settings, *, providers=()) -> FastAPI`.
+Each call builds a fresh `Application`, a `FastAPI` subclass that keeps the supplied
 settings on `self.settings`.
 
 - Configure the application title and debug flag.
@@ -83,12 +84,18 @@ settings on `self.settings`.
 - Register the health router at the root and the v1 router under
   `settings.api_v1_prefix`.
 - Register exception handlers and routers in `create_app`.
-- Create the database session factory in `Application._lifespan` and
-  yield it as lifespan state `session_factory`.
-- Install middleware in `Application.build_middleware_stack()`, not with
-  `add_middleware()`. That keeps it outside the server error handler, so
+- Build a fresh Dishka async container for each application, using
+  `create_container(settings, *providers)`. Install the official FastAPI
+  integration with `setup_dishka`. Close the container in
+  `Application._lifespan` using a finally block. Optional additional
+  providers allow explicit test overrides. Never share a container
+  across separate applications.
+- Install our request ID and logging wrappers in
+  `Application.build_middleware_stack()`, not with `add_middleware()`.
+  That keeps them outside the server error handler, so
   unhandled 500 responses still get a request ID and a request log.
-  Keep `RequestIdMiddleware` outermost.
+  Keep `RequestIdMiddleware` outermost. Dishka installs its own scope
+  middleware via `setup_dishka` inside these wrappers.
 
 Keep the factory independent of `app.main`. Do not call
 `get_settings()` inside the factory or create an application at
@@ -159,7 +166,7 @@ with `{"status": "ok"}` when the application can respond. Keep this
 endpoint independent of databases and external services.
 
 Expose `GET /ready` separately as a database readiness check. Use
-SessionDep to execute SELECT 1 within a two-second query timeout.
+`FromDishka[AsyncSession]` to execute SELECT 1 within a two-second query timeout.
 Return HTTP 200 with {"status": "ready"} on success, or the standard
 HTTP 503 error envelope on database failure or timeout. Do not expose
 connection details. Keep Docker liveness independent of readiness.
@@ -176,8 +183,14 @@ Examples:
 - surveys.py
 - payouts.py
 
-Use `APIRouter` to group related endpoints. Each resource module
-owns its resource prefix, tags and endpoint paths.
+Use `APIRouter(route_class=DishkaRoute)` to group related endpoints
+that use Dishka. Each resource module owns its resource prefix, tags
+and endpoint paths. Annotate injected application dependencies as
+`FromDishka[UserService]`. Do not combine implicit route injection
+with an explicit `@inject` on the same endpoint. The quick suite inspects
+registered HTTP endpoint annotations (including nested routers) and fails
+if an unresolved FromDishka parameter remains. See
+tests/feature/test_dishka_contract.py.
 
 #### app/routers/v1/router.py
 
@@ -314,9 +327,12 @@ Services should be reusable across HTTP endpoints, background
 jobs and CLI commands.
 
 Avoid dependencies on HTTP requests, HTTP responses and
-FastAPI-specific dependency injection.
+framework-specific dependency injection.
 
-Receive the request session as an `AsyncSession` argument. The layer
+Prefer constructor injection with plain typed dependencies, e.g.
+`__init__(self, session: AsyncSession, user_repository: UserRepository)`.
+Use descriptive route parameters such as `user_service` and
+`user_create_data`; avoid generic `service` and `data`. The layer
 that owns a write, normally the service, wraps the whole operation in
 `async with session.begin()` before its first query. The block commits
 on success and rolls back on any exception, including `DomainError`.
@@ -372,29 +388,46 @@ Avoid scattering magic strings throughout the application.
 
 ### app/dependencies/
 
-FastAPI dependency injection.
+Dishka dependency composition and HTTP-bound dependencies.
 
-Responsibilities:
+- `container.py` exposes `create_container(settings, *providers)`. Its
+  SettingsProvider supplies the exact immutable Settings at Scope.APP,
+  independently of database infrastructure. Register application
+  providers here as functionality is added.
+- `database.py` supplies the database session factory at Scope.APP and
+  AsyncSession at Scope.REQUEST.
+- Use Scope.REQUEST for repositories and services that depend on a
+  session. The container caches one instance of each dependency per
+  request. All such repositories and services share the same session.
+- Use Scope.APP for shared infrastructure only when safe across requests.
+  Never inject a request-scoped dependency into an APP-scoped object.
+- The session provider closes the session when the request scope exits.
+  It never commits. Services own transaction boundaries.
+- Use FastAPI Depends for HTTP-specific concerns where appropriate,
+  not to manually construct services, repositories or database sessions.
+  A standalone dependency or direct app route that consumes FromDishka
+  needs the explicit @inject decorator.
+- Keep services and repositories independent of Dishka and FastAPI.
+  Do not inject the container or resolve dependencies inside them.
 
-- Request-scoped database sessions.
-- Authenticated user resolution.
-- Authentication requirements.
-- Authorization dependencies.
-- Service initialization.
-- Shared request dependencies.
+Register new constructors in a focused provider under app/dependencies/
+using provide or provide_all. For example, when a real user domain exists:
 
-Use FastAPI Depends where appropriate.
+    class UserProvider(Provider):
+        scope = Scope.REQUEST
+        repositories = provide_all(UserRepository)
+        services = provide_all(UserService)
 
-Use `SessionDep` from `app.dependencies.database` for request-scoped
-sessions. `get_session` opens one session per request from
-`request.state.session_factory` and closes it afterwards, without
-committing. Build database dependencies on `SessionDep`, not on new
-engines or sessions, so test overrides of `get_session` apply.
+Pass UserProvider() to make_async_container in container.py. The
+container resolves typed constructor arguments automatically. Do not
+create speculative providers, generic repositories or a parallel DI layer.
 
-Keep business logic inside services.
-
-Application services should receive resolved dependencies rather
-than resolving FastAPI dependencies themselves.
+For test substitutions, create a Provider with an explicit override
+(provide(..., override=True)) and pass it to create_app via providers.
+Do not override Dishka dependencies with FastAPI dependency_overrides.
+Direct service unit tests can construct the service with fake dependencies
+without starting a container. The production container validates the
+registered dependency graph when it is created.
 
 ### app/exceptions/
 
@@ -588,8 +621,12 @@ a local `.env`.
   the factory from `app.core.factory` to avoid initializing `app.main`.
 - Yield the client inside `with TestClient(application)` so startup
   and shutdown run for each test.
-- If a route uses `Depends(get_settings)`, override that dependency
-  on the test application to return the same fixture settings.
+- Inject Settings through Dishka to receive the exact fixture settings.
+  Override Dishka providers at app construction; the PostgreSQL fixture
+  substitutes the APP-scoped session factory so requests retain the
+  normal REQUEST-scoped session lifecycle and use isolated savepoints.
+- Test scope identity, cleanup after errors, and uncommitted rollback
+  when modifying dependency infrastructure.
 
 When testing configuration loading itself, select the environment
 variables and dotenv file explicitly. Clear the `get_settings` cache

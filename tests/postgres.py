@@ -8,6 +8,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from asgi_lifespan import LifespanManager
+from dishka import Provider, Scope
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import AnyHttpUrl, SecretStr
@@ -20,9 +21,8 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.core.factory import create_app
-from app.dependencies.database import get_session
 from app.enums.environment import Environment
 
 
@@ -140,15 +140,12 @@ def db_app(
     db_settings: Settings,
     db_sessions: async_sessionmaker[AsyncSession],
 ) -> FastAPI:
-    app = create_app(db_settings)
+    def session_factory_override() -> async_sessionmaker[AsyncSession]:
+        return db_sessions
 
-    async def session_override() -> AsyncIterator[AsyncSession]:
-        async with db_sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_settings] = lambda: db_settings
-    app.dependency_overrides[get_session] = session_override
-    return app
+    provider = Provider()
+    provider.provide(session_factory_override, scope=Scope.APP, override=True)
+    return create_app(db_settings, providers=(provider,))
 
 
 @pytest.fixture

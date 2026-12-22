@@ -1,10 +1,10 @@
 import pytest
+from dishka.integrations.fastapi import FromDishka, inject
 from fastapi import FastAPI
 from httpx2 import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.dependencies.database import SessionDep
 from app.exceptions.base import ConflictError
 
 pytestmark = pytest.mark.anyio
@@ -27,12 +27,14 @@ async def test_request_commits_are_isolated(
     value: int,
 ) -> None:
     @db_app.post("/probe/{number}")
-    async def write(number: int, session: SessionDep) -> None:
+    @inject
+    async def write(number: int, session: FromDishka[AsyncSession]) -> None:
         await session.execute(text("INSERT INTO tx_probe VALUES (:n)"), {"n": number})
         await session.commit()
 
     @db_app.get("/probe")
-    async def read(session: SessionDep) -> list[int]:
+    @inject
+    async def read(session: FromDishka[AsyncSession]) -> list[int]:
         return list(
             await session.scalars(text("SELECT value FROM tx_probe ORDER BY value"))
         )
@@ -58,10 +60,23 @@ async def test_failed_request_rolls_back_only_its_writes(
     db_app: FastAPI, db_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     @db_app.post("/conflict")
-    async def conflict(session: SessionDep) -> None:
+    @inject
+    async def conflict(session: FromDishka[AsyncSession]) -> None:
         async with session.begin():
             await session.execute(text("INSERT INTO tx_probe VALUES (2)"))
             raise ConflictError()
 
     assert (await db_client.post("/conflict")).status_code == 409
+    assert list(await db_session.scalars(text("SELECT value FROM tx_probe"))) == [1]
+
+
+async def test_request_cleanup_discards_uncommitted_writes(
+    db_app: FastAPI, db_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    @db_app.post("/uncommitted")
+    @inject
+    async def uncommitted(session: FromDishka[AsyncSession]) -> None:
+        await session.execute(text("INSERT INTO tx_probe VALUES (2)"))
+
+    assert (await db_client.post("/uncommitted")).status_code == 200
     assert list(await db_session.scalars(text("SELECT value FROM tx_probe"))) == [1]
